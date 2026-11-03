@@ -26,7 +26,17 @@ df_tax = df_tax.dropna(subset='Date')
 df_tax = df_tax.sort_values(by='Date', ascending=True)
 df_tax = df_tax.reset_index(drop=True)
 
-
+COLORS = {
+    "country": "#2563A6",
+    "eu": "#159A9C",
+    "before": "#91A7B8",
+    "recent": "#2563A6",
+    "pretax": "#75B9D6",
+    "tax": "#176B75",
+    "text": "#243447",
+    "muted": "#66788A",
+    "grid": "#E8EEF3",
+}
 
 def load_df(countries):
     """Extract the fuel price for the countries selected in the main app"""
@@ -91,6 +101,34 @@ def extract_countries():
     return country_code
 
 
+def style_figure(fig):
+    fig.update_layout(
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(
+            family="Arial, sans-serif",
+            color=COLORS["text"],
+            size=12
+        ),
+        legend=dict(
+            title_text="",
+            font=dict(color=COLORS['muted']),
+        ),
+        margin=dict(l=15, r=15, b=15, t=15)
+    )
+
+    fig.update_xaxes(
+        showgrid=True,
+        gridcolor=COLORS['grid'],
+        zeroline=False
+    )
+
+    fig.update_yaxes(showgrid=True,
+                     gridcolor=COLORS['grid'],
+                     zeroline=False)
+
+    return fig
+
 # extract the last country price and last 10 week average
 def calculate_last_price(country_code):
 
@@ -139,10 +177,10 @@ def calculate_date_price(country_code, date, df):
     for country in country_code:
         diesel.append(row[f'{country}_diesel'])
         gas.append(row[f'{country}_gas'])
-        diesel_pretax.append(row[f'{country}_wo_tax_diesel'])
-        gas_pretax.append(row[f'{country}_wo_tax_gas'])
-        diesel_comp.append(row[f'{country}_comp_diesel'])
-        gas_comp.append(row[f'{country}_comp_gas'])
+        diesel_pretax.append(row[f'{country}_diesel_wo_tax'])
+        gas_pretax.append(row[f'{country}_gas_wo_tax'])
+        diesel_comp.append(row[f'{country}_diesel_comp'])
+        gas_comp.append(row[f'{country}_gas_comp'])
         diesel_change.append(row[f'{country}_diesel_change'])
         gas_change.append(row[f'{country}_gas_change'])
         
@@ -190,10 +228,10 @@ def calculate_price_by_country(country_code):
 
         new_cols[f'{country}_diesel'] = diesel
         new_cols[f'{country}_gas'] = gas
-        new_cols[f'{country}_wo_tax_gas'] = wo_tax_gas
-        new_cols[f'{country}_wo_tax_diesel'] = wo_tax_diesel
-        new_cols[f'{country}_comp_gas'] = comp_gas
-        new_cols[f'{country}_comp_diesel'] = comp_diesel
+        new_cols[f'{country}_gas_wo_tax'] = wo_tax_gas
+        new_cols[f'{country}_diesel_wo_tax'] = wo_tax_diesel
+        new_cols[f'{country}_gas_comp'] = comp_gas
+        new_cols[f'{country}_diesel_comp'] = comp_diesel
         new_cols[f'{country}_diesel_change'] = diesel_change
         new_cols[f'{country}_gas_change'] = gas_change
 
@@ -241,37 +279,50 @@ def extract_events(country):
     
     # events_df['hover_text'] = f"<b>{events_df['title']}</b><br>Date: {events_df['date']}</br><br>Date: {events_df['type']}</br>"        
     events_name = []
-    event_pricet0 = []
-    event_pricet1 = []
-    event_pct_change = []
+    event_pricet0_gas = []
+    event_pricet1_gas = []
+    event_pricet0_diesel = []
+    event_pricet1_diesel = []
+    event_pct_change_gas = []
+    event_pct_change_diesel = []
     hover_text = []
     events_df['date'] = pd.to_datetime(events_df['date'])
     
     for idx, row in events_df.iterrows():
         events_name.append(row['event'])
         closest_date = (pd.to_datetime(df['Date']) - row['date']).abs().argmin()
-        event_valuet0 = df[f'{country}_price_with_tax_euro95'].iloc[closest_date]
+        event_valuet0_gas = df[f'{country}_price_with_tax_euro95'].iloc[closest_date]
+        event_valuet0_diesel = df[f'{country}_price_with_tax_diesel'].iloc[closest_date]
 
-        event_pricet0.append(event_valuet0)
+        event_pricet0_gas.append(event_valuet0_gas)
+        event_pricet0_diesel.append(event_valuet0_diesel)
         
         try:
-            event_valuet1 = df[f'{country}_price_with_tax_euro95'].iloc[closest_date + 1]
-            event_pricet1.append(event_valuet1)
-            event_pct_change.append((event_valuet1 - event_valuet0)/event_valuet0)
+            event_valuet1_gas = df[f'{country}_price_with_tax_euro95'].iloc[closest_date + 1]
+            event_valuet1_diesel = df[f'{country}_price_with_tax_diesel'].iloc[closest_date + 1]
+            event_pricet1_gas.append(event_valuet1_gas)
+            event_pricet1_diesel.append(event_valuet1_diesel)
+            event_pct_change_gas.append((event_valuet1_gas - event_valuet0_gas)/event_valuet0_gas)
+            event_pct_change_diesel.append((event_valuet1_diesel - event_valuet0_diesel)/event_valuet0_diesel)
             
         except:
             # if (closest_date + 1) not in df.index:
                 
-            event_pricet1.append(None)
-            event_pct_change.append(None)
+            event_pricet1_gas.append(None)
+            event_pricet1_diesel.append(None)
+            event_pct_change_gas.append(None)
+            event_pct_change_diesel.append(None)
 
         hover = f"<b>{row['event']}</b><br>Date: {row['date'].date()}</br><br>Type: {row['type']}</br>"
         hover_text.append(hover)
 
 
-    events_df['price_gas_t0'] = event_pricet0
-    events_df['price_gas_t1'] = event_pricet1
-    events_df['pct_change'] = event_pct_change
+    events_df['price_gas_t0'] = event_pricet0_gas
+    events_df['price_gas_t1'] = event_pricet1_gas
+    events_df['pct_change_gas'] = event_pct_change_gas
+    events_df['price_diesel_t0'] = event_pricet0_diesel
+    events_df['price_diesel_t1'] = event_pricet1_diesel
+    events_df['pct_change_diesel'] = event_pct_change_diesel
     events_df['hover'] = hover_text
 
     return events_df

@@ -17,12 +17,10 @@ navbar = dbc.Navbar(
             dbc.NavItem(dbc.NavLink(
                 [html.I(className="fa-solid fa-magnifying-glass-chart ms-2"), ' Overview'], href="/overview", active="exact")),
             dbc.NavItem(dbc.NavLink(
-                [html.I(className="fa-solid fa-arrow-trend-up ms-2"), ' Price Chart'], href="/", active="exact")),
-            dbc.NavItem(dbc.NavLink(
                 [html.I(className="fa-solid fa-map ms-2"), ' Map'], href="/map", active="exact")),
             dbc.NavItem(dbc.NavLink(
-                [html.I(className="fa-regular fa-calendar ms-2"), ' Events'], href="/events", active="exact")),
-        ],
+                [html.I(className="fa-solid fa-chart-line ms-2"), ' Charts'], href="/main", active="exact")),
+                   ],
         navbar=True,
         className="ms-auto d-flex align-items-center gap-2",
         pills=True

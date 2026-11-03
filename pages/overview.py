@@ -1,4 +1,4 @@
-from helper import load_df, extract_countries, calculate_last_price, construct_average, calculate_date_price
+from helper import load_df, extract_countries, calculate_last_price, construct_average, calculate_date_price, calculate_price_by_country, COLORS
 import plotly.express as px
 import plotly.graph_objects as go
 from dash import Dash, html, dcc, Input, Output, callback, register_page
@@ -12,7 +12,7 @@ countries = extract_countries()
 register_page(__name__, name="Overview", path="/overview")
 
 color_map = {
-    "EU": "#0909BE",
+    "EU": "#159A9C",
     "AT": "#FA0101",
     "BE": "#553811",
     "BG": "#404040",
@@ -40,18 +40,6 @@ color_map = {
     "SE": "#B49900",
     "SI": "#00FF00",
     "SK": "#FF00FF"
-}
-
-COLORS = {
-    "country": "#2563A6",
-    "eu": "#159A9C",
-    "before": "#91A7B8",
-    "recent": "#2563A6",
-    "pretax": "#75B9D6",
-    "tax": "#176B75",
-    "text": "#243447",
-    "muted": "#66788A",
-    "grid": "#E8EEF3",
 }
 
 
@@ -90,7 +78,6 @@ layout = dbc.Container([
         html.H2(
             "Fuel prices in context"
         ),
-        html.H4("How has the cost of a tank changed?")
     ]),
     # Filters and dropdown menus
     html.Div([
@@ -98,26 +85,14 @@ layout = dbc.Container([
             dbc.Col([
                 html.Span("Select Country"),
                 dcc.Dropdown(countries, 'IT', id="dropdown-selection", multi=False, searchable=True, style={'padding':8, 'flex':1}),
-            ], width=3
+            ], width=6
             ),
             dbc.Col([
                 html.Span("Select Fuel Type"),
                 dcc.Dropdown(['Diesel','Gas'], 'Gas', id='fuel-selection', searchable=False, multi=False, style={'padding':8, 'flex': 1}),
             ],
-                width=3
+                width=6
             ), 
-            dbc.Col([
-                html.Span("Select Price"),
-                dcc.Dropdown(['Full Price','Pre-Tax Price','Tax Component'], 'Full Price', id='price-selection', searchable=False, multi=False, style={'padding':8, 'flex': 1}),
-            ],
-                width=3
-            ), 
-            dbc.Col([
-                html.Span("Select Period"),
-                dcc.DatePickerRange(id='price-date-picker', style={'padding':8, 'flex': 1}),
-            ],
-                width=3
-            ),
         ]),
         ]),
     html.Div([
@@ -225,7 +200,7 @@ layout = dbc.Container([
                     ], className="d-flex align-items-center")
                 )
                 ]),
-            ], width=3),     
+            ], className="mb-2", width=3),     
         ]),
     # Main section
     dcc.Store(id='last-price-df'),
@@ -237,7 +212,7 @@ layout = dbc.Container([
             dbc.Col([
                 html.Div([
                     html.H4("Fuel Prices over time"), # might change this
-                    html.P(id='subtitle-ma'),
+                    html.P(id='price-change'),
                     dcc.Graph(id='plot-ma')
                 ], className='chart-card')
             ], width=6),
@@ -246,8 +221,8 @@ layout = dbc.Container([
             dbc.Col([
                 html.Div([
                     html.H4("Breakdown of pump price"),
+                    html.P(id="country-ranking"),
                     dcc.Graph(id='pump-breakdown-plot'),
-                    html.P("Pre and post tax components")
             ], className="chart-card"),
             ], width=6),
         ])
@@ -268,12 +243,12 @@ layout = dbc.Container([
             dbc.Col([
                 html.Div([
                     html.H4(id="comparison-eu-title"),
-                        html.P("Fuel price comparison, Euro95, in €/litre"),
+                        html.P("Fuel price comparison, in €/litre"),
                         dcc.Graph(id='plot-eu-comparison')
                     ], className="chart-card"),
             ], width=6)
         ]),
-    className="g-3 mt-1"),
+    className="g-3 mt-1 mb-3"),
     # Key insights
     dbc.Row([
         html.Div(
@@ -292,13 +267,13 @@ layout = dbc.Container([
                     ),
                     html.Div([
                             html.P("Key Insight", className="mb-1 text-secondary"),
-                            html.P(id="card-key-insight", className="fw-bold fs-4 mb-0"),
+                            html.P(id="card-key-insight", className="fs-4 mb-0"),
                         ], className="text-start",
                     ),
                 ], className="d-flex align-items-center")
             ])
         )
-    ]),
+    ], className="mb-3"),
     ]), 
 ], fluid=True, className='overview-page')
 
@@ -315,7 +290,6 @@ layout = dbc.Container([
     Input('fuel-selection','value'),
 )
 def update_card_title(country, fuel):
-    print(f'{country}_{fuel}')
     df = load_df([country])
 
     fuel_price = round(df.iloc[-1][f'{country}_{fuel}'], 3)
@@ -329,8 +303,9 @@ def update_card_title(country, fuel):
 
 @callback(
     Output('plot-ma','figure'),
-    Output('subtitle-ma', 'children'),
+    # Output('subtitle-ma', 'children'),
     Output('pre-war-df', 'data'),
+    Output('price-change', 'children'),
     Input('df-data', 'data'),
     Input('dropdown-selection','value'),
     Input('fuel-selection','value')
@@ -338,50 +313,60 @@ def update_card_title(country, fuel):
 def plot_ma(df, country, fuel):
     data = pd.DataFrame(df)
     data['Date'] = pd.to_datetime(data['Date'])
-    # Define the variables and construct the moving average
+    # Define the date of the event 
     date_event = pd.to_datetime("2026-02-28")
     date_end = pd.to_datetime(datetime.datetime.today().date())
     delta = (date_end - date_event).days
-    print(delta)
+
     delta_elapsed = date_event - (date_end - date_event)
-    pre_event_period = data.loc[(data['Date'] >= delta_elapsed)&(data['Date'] <= date_event)]
+    pre_event_period = data.loc[(data['Date'] >= delta_elapsed)&(data['Date'] <= date_end)]
     post_event_period = data.loc[(data['Date'] >= date_event)&(data['Date'] <= date_end)]
 
-    window_size = 4
-
-    pre_event_ma = pre_event_period[f'{country}_{fuel}'].rolling(window=window_size).mean().dropna().to_frame().reset_index(drop=True)
-    post_event_ma = post_event_period[f'{country}_{fuel}'].rolling(window=window_size).mean().dropna().to_frame().reset_index(drop=True)
-    print("=== Pre WAR ===")
-    print(pre_event_ma)
-    print("=== Post WAR ===")
-    print(type(post_event_ma))
+    last_price = pre_event_period.iloc[-1][f'{country}_{fuel}']
+    price_pre_event = pre_event_period.loc[(pre_event_period['Date'] >= delta_elapsed)&(pre_event_period['Date'] <= date_event)].iloc[-1][f'{country}_{fuel}']
+    price_change = round((last_price - price_pre_event) / price_pre_event * 100, 2)
+    price_change_str = [f"The {fuel} price changed by ",
+                        html.Strong(f"{price_change}%"),
+                        f"since the start of the conflict on the {date_event.date()},  {delta} days ago"]
 
     fig = px.line(
-        pre_event_ma, y=f'{country}_{fuel}',
-        color_discrete_sequence=["red"], labels={f"{country}_{fuel}":"Pre event MA"}
+        pre_event_period, x='Date', y=f'{country}_{fuel}',
+        labels={f"{country}_{fuel}":f"{fuel} price in {country}"}
     )
     fig.add_traces(
         px.line(
-            post_event_ma, y=f'{country}_{fuel}', labels={f"{country}_{fuel}":"Post event MA"}, color_discrete_sequence=["orange"]
+            pre_event_period, x='Date', y=f'EU_{fuel}',
+            labels={f"EU_{fuel}":"EU average"}
         ).data
     )
-    fig.for_each_trace(
-        lambda trace: trace.update(line=dict(width=2))
-    )
-    fig.data[0].name = "Pre event MA"
-    fig.data[1].name = "Post event MA"
-    fig.data[0].update(line_color=COLORS['before'])
-    fig.data[1].update(line_color=COLORS['recent'])
+    fig.add_trace(go.Scatter(
+        x=[date_event, date_event],
+        y=[0,1],
+        yaxis="y3",
+        mode="lines",
+        line=dict(color=COLORS['muted'], dash="dash"),
+        hoverinfo="text",
+        hovertext="Start of the USA-Iran conflict",
+        fillcolor=COLORS["grid"]
+    ))
+
+    fig.data[0].name = f"{fuel} price in {country}"
+    fig.data[1].name = "EU average"
+    fig.data[0].update(line_color=color_map[country])
+    fig.data[1].update(line_color=COLORS['eu'])
+    fig.data[1].update(line=dict(dash="dash"))
 
     fig.update_layout(
         paper_bgcolor='rgba(0,0,0,0)',
         plot_bgcolor='rgba(0,0,0,0)',
+        yaxis3=dict(overlaying="y", range=[0,1], visible=False),
         legend=dict(
             orientation='h',
             y=-.02,
             yanchor='bottom',
             xanchor='right',
-            title_text=''
+            title_text='',
+            visible=False
         ),
         margin=dict(l=5, r=5, t=20, b=10)
     )
@@ -390,20 +375,42 @@ def plot_ma(df, country, fuel):
 
     fig = style_figure(fig)
 
-    return fig, f"{delta} days", pre_event_period.to_dict('records')
+    return fig, pre_event_period.to_dict('records'), price_change_str
 
 
 # Plot the tax component breakdown
 @callback(
     Output('pump-breakdown-plot', 'figure'),
     Output('last-price-df','data'),
+    Output('country-ranking','children'),
     Input('dropdown-selection', 'value'),
     Input('fuel-selection','value'),
 )
 def pump_plot(country, fuel):
 
+    price_by_country = calculate_price_by_country(countries)
+
+    def get_ranking(completion):
+        countries_list = []
+        for country in countries:
+            if (country not in "EUR") & (country not in "EU"):
+                countries_list.append(f"{country}_{fuel.lower()}{completion}")
+        # extract only the last price for each country
+        last_price_df = price_by_country.iloc[-1][countries_list].dropna().to_frame().reset_index()
+        last_price_df.columns = ['Key','Value']
+        last_price_df['Country'] = [last_price_df['Key'][i].split('_')[0] for i in range(len(last_price_df))] 
+        last_price_df['Metric'] = [last_price_df['Key'][i].split('_')[1] for i in range(len(last_price_df))]
+        last_price_df = last_price_df.sort_values(by='Value', ascending=False).reset_index(drop=True)
+        ranking = last_price_df.loc[last_price_df['Country'] == 'IT'].index[0]
+
+        return ranking
+
     last_price = calculate_last_price([country])
     last_price[f'{fuel}_tax_comp'] = last_price[fuel] - last_price[f'{fuel}_pretax']
+
+    ranking = get_ranking("_comp")
+
+    ranking_str = f"It is the {ranking}th highest tax component, compared against other European Union countries"
 
     fig = px.bar(
         last_price, x=[f'{fuel}_pretax', f'{fuel}_tax_comp'], y='country',
@@ -428,12 +435,13 @@ def pump_plot(country, fuel):
     
     fig = style_figure(fig)
 
-    return fig, last_price.to_dict('records'), 
+    return fig, last_price.to_dict('records'), ranking_str
 
 
 @callback(
     Output('subtitle-50-liters', 'children'),
     Output('plot-50-liters', 'figure'),
+    Output('card-key-insight', 'children'),
     Input('last-price-df', 'data'),
     Input('df-data','data'),
     Input('dropdown-selection','value'),
@@ -464,7 +472,7 @@ def plot_tank(last_price_df, df, country, fuel, pre_war_df):
         labels={"pre_war_avg":"Pre conflict average",
                 f"{fuel}":"Latest available week"},
     )
-    fig.update_traces(width=0.4, texttemplate='<b>€ %{x:.2f}</b>', textposition="outside")
+    fig.update_traces(width=0.4, texttemplate='<b>€ %{x:.2f}</b>', textposition="inside")
     fig.update_layout(
         plot_bgcolor="rgba(0,0,0,0)",
         showlegend=False,
@@ -479,7 +487,16 @@ def plot_tank(last_price_df, df, country, fuel, pre_war_df):
 
     fig = style_figure(fig)
 
-    return subtitle, fig
+    tank_change = last_price[fuel] - pre_war_tank
+    if tank_change[0] > 0:
+        inc_dec = 'increased'
+    else:
+        inc_dec = 'decreased'
+    key_insight_str = [f"The price of a full tank of {fuel} {inc_dec} by ",
+                       html.Strong(f"{round(tank_change[0], 2)}€ "),
+                       " compared to the pre-conflict average"]
+
+    return subtitle, fig, key_insight_str
 
 @callback(
     Output('plot-eu-comparison','figure'),
