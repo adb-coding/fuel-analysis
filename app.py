@@ -12,14 +12,14 @@ theme = {
 
 navbar = dbc.Navbar(
     dbc.Container([
-        dbc.NavbarBrand([html.I(className="fa-solid fa-droplet"), " European Fuel Prices"], href="/overview"),
+        dbc.NavbarBrand([html.I(className="fa-solid fa-droplet"), " European Fuel Prices"], href="/"),
         dbc.Nav([
             dbc.NavItem(dbc.NavLink(
-                [html.I(className="fa-solid fa-magnifying-glass-chart ms-2"), ' Overview'], href="/overview", active="exact")),
+                [html.I(className="fa-solid fa-magnifying-glass-chart ms-2"), ' Overview'], href="/", active="exact")),
             dbc.NavItem(dbc.NavLink(
                 [html.I(className="fa-solid fa-map ms-2"), ' Map'], href="/map", active="exact")),
             dbc.NavItem(dbc.NavLink(
-                [html.I(className="fa-solid fa-chart-line ms-2"), ' Charts'], href="/main", active="exact")),
+                [html.I(className="fa-solid fa-chart-line ms-2"), ' Charts'], href="/charts", active="exact")),
                    ],
         navbar=True,
         className="ms-auto d-flex align-items-center gap-2",

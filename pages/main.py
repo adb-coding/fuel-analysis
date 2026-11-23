@@ -62,7 +62,7 @@ last_price['ISO3'] = [iso2_to_iso3.get(i) for i in last_price['country']]
 
 
 # register the page
-register_page(__name__, name="Charts", path="/main")
+register_page(__name__, name="Charts", path="/charts")
 
 
 events_df = extract_events(country='IT')

@@ -9,7 +9,7 @@ import pandas as pd
 
 countries = extract_countries()
 
-register_page(__name__, name="Overview", path="/overview")
+register_page(__name__, name="Overview", path="/", redirect_from=["/overview"])
 
 color_map = {
     "EU": "#159A9C",
